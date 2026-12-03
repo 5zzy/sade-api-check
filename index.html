@@ -71,7 +71,10 @@ main { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding
 }
 /* the small note under the card should not push the card off-center */
 #screen-intro.active > .note, #screen-quiz.active > .note { margin-bottom: calc(-18px - 1.6em); }
-#screen-result { padding-top: 88px; }
+#screen-result {
+  --result-top: clamp(60px, 8.5svh, 88px);
+  padding-top: var(--result-top);
+}
 .screen { display: none; }
 .screen.active { display: block; animation: fadein .25s ease-out both; }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
@@ -205,26 +208,48 @@ main { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding
 .q-foot .spacer { flex: 1; }
 
 /* ---------- result ---------- */
+.result-overview {
+  display: flex;
+  flex-direction: column;
+  min-height: min(740px, calc(100svh - var(--result-top) - clamp(32px, 7svh, 72px)));
+}
+.result-overview > .card { padding-block: clamp(24px, 4.4svh, 40px) clamp(16px, 2.9svh, 26px); }
+.result-overview .card-eyebrow { margin-bottom: 6px; }
+.result-overview .note { margin-top: 10px; }
 .to { font-family: var(--serif); color: var(--ink-3); margin: 0 0 4px; text-align: center; font-size: 14px; }
-.score-wrap { display: flex; justify-content: center; margin: 6px 0 14px; }
-.wreath { position: relative; width: 168px; height: 168px; }
-.wreath svg { width: 100%; height: 100%; }
+.score-wrap { display: flex; justify-content: center; margin: 4px 0 8px; }
+.wreath { position: relative; width: clamp(88px, 15svh, 144px); aspect-ratio: 1; }
+.wreath svg { display: block; width: 100%; height: 100%; }
 .score {
   position: absolute; inset: 0; display: grid; place-content: center; text-align: center;
 }
-.score b { font-family: var(--serif); font-size: 46px; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.score b { font-family: var(--serif); font-size: clamp(32px, 5.4svh, 46px); line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
 .score span { font-size: 12.5px; color: var(--ink-3); margin-top: 4px; }
 .headline {
   font-family: var(--serif); font-weight: 700; font-size: clamp(20px, 4.8vw, 25px); line-height: 1.45;
   text-align: center; margin: 0 0 10px; word-break: keep-all;
 }
 .headline em { font-style: normal; color: var(--red); }
-.counts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 30px; }
+.counts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0 0 12px; }
 .chip { font-size: 13px; padding: 5px 12px; border-radius: 999px; background: var(--paper-2); color: var(--ink-2); }
 .chip b { color: var(--ink); font-variant-numeric: tabular-nums; }
-.sec { font-family: var(--serif); font-size: 18px; font-weight: 700; margin: 0 0 6px; display: flex; align-items: baseline; gap: 8px; }
-.sec small { font-family: var(--sans); font-size: 13px; color: var(--ink-3); font-weight: 400; }
-.areas { margin: 0 0 30px; }
+.result-detail + .result-detail { margin-top: 4px; }
+.sec {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 6px 12px; border-radius: 8px;
+  background: var(--paper-2); cursor: pointer; list-style: none;
+  font-size: 16px; font-weight: 700; line-height: 1.35;
+}
+.sec::-webkit-details-marker { display: none; }
+.sec::after {
+  content: ''; flex: none; width: 8px; height: 8px; margin: -4px 2px 0 auto;
+  border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.result-detail[open] > .sec::after { transform: rotate(225deg); margin-top: 4px; }
+.sec:hover { background: #e9dfc8; }
+.sec:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+.sec small { font-size: 13px; color: var(--ink-2); font-weight: 500; }
+.areas { margin: 0 0 12px; }
 .area { display: grid; grid-template-columns: 1fr 120px 56px; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
 .area:last-child { border-bottom: 0; }
 .area-name { word-break: keep-all; }
@@ -244,26 +269,25 @@ main { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding
 .weak-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink-3); }
 .weak-meta a { color: var(--green); }
 .empty { color: var(--ink-2); font-size: 14px; padding: 8px 0 4px; }
-.res-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 26px; padding-top: 20px; border-top: 1px dashed var(--line); }
+.res-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.res-foot .btn { padding-inline: 12px; }
 
 .scroll-hint {
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
-  margin: 40px 0 0; color: var(--gold-2); font-size: 13px;
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; margin: auto auto 0; padding: 8px 12px;
+  color: var(--gold-2); font-size: clamp(17px, 2.6vw, 20px); font-weight: 800;
+  text-decoration: none;
 }
-.scroll-hint span { animation: bob 1.6s ease-in-out infinite; font-size: 18px; }
-@keyframes bob { 50% { transform: translateY(6px); } }
+.scroll-hint:hover { text-decoration: underline; text-underline-offset: 4px; }
+.scroll-hint span { animation: bob 1.6s ease-in-out infinite; font-size: 24px; line-height: 1; }
+@keyframes bob { 50% { transform: translateY(4px); } }
 
 /* ---------- closing card (CTA) ---------- */
-html { scroll-snap-type: y proximity; }
-.xcta-stage {
-  min-height: 100vh; min-height: 100svh;
-  display: flex; align-items: center; justify-content: center;
-  margin: 0; padding: 24px 0;
-  scroll-snap-align: center;
-}
+.xcta-stage { padding-bottom: 24px; }
 .xcta {
   position: relative; overflow: hidden;
   width: 100%;
+  scroll-margin-top: 16px;
   padding: 52px 24px 44px;
   border-radius: 28px; text-align: center; color: #1d1a18;
   background:
@@ -324,6 +348,15 @@ html { scroll-snap-type: y proximity; }
   .bauble { width: 17px; height: 17px; }
   .bauble.yes::after, .bauble.no::after, .bauble.unknown::after { top: 3px; left: 3px; }
 }
+@media (max-height: 720px) {
+  .result-overview > .card { padding-block: 20px 14px; }
+  .result-overview .wreath { width: clamp(72px, 11.5svh, 88px); }
+  .result-overview .note { margin-top: 6px; }
+  .result-overview .card-eyebrow { margin-bottom: 2px; }
+  .result-overview .counts { margin-bottom: 8px; }
+  .result-overview .headline { font-size: clamp(18px, 4.5vw, 22px); margin-bottom: 6px; }
+  .result-overview .res-foot { margin-top: 8px; padding-top: 6px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .screen.active, .scroll-hint span, .xcta.is-in .x-logo svg { animation: none; }
   .x-line { opacity: 1; transform: none; transition: none; }
@@ -332,13 +365,13 @@ html { scroll-snap-type: y proximity; }
 /* ---------- print: result on one A4 page ---------- */
 @page { size: A4; margin: 12mm; }
 @media print {
-  html { scroll-snap-type: none; }
   body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 html.printing body { background: #fff; }
 html.printing :is(#snow, .top, .note, .scroll-hint, .xcta-stage, .res-foot) { display: none !important; }
 html.printing main { width: 186mm; max-width: none; margin: 0; padding: 26px 0 0; }
 html.printing #screen-result { padding-top: 0; }
+html.printing .result-overview { display: block; min-height: 0; }
 html.printing .screen.active { animation: none; }
 html.printing .card { box-shadow: none; padding: 34px 30px 18px; border-radius: 12px; break-inside: avoid; }
 html.printing .holly { top: -24px; }
@@ -351,7 +384,11 @@ html.printing .score span { font-size: 11px; margin-top: 2px; }
 html.printing .headline { font-size: 18px; margin-bottom: 8px; }
 html.printing .counts { margin-bottom: 14px; }
 html.printing .chip { font-size: 11.5px; padding: 3px 10px; }
-html.printing .sec { font-size: 15px; margin-bottom: 2px; }
+html.printing .sec {
+  min-height: 0; padding: 0; margin-bottom: 2px; background: none; font-size: 15px;
+}
+html.printing .sec::after { display: none; }
+html.printing .result-detail + .result-detail { margin-top: 0; }
 html.printing .areas { margin-bottom: 12px; }
 html.printing .area { padding: 4px 0; font-size: 12.5px; grid-template-columns: 1fr 160px 56px; }
 html.printing .bar { height: 6px; }
@@ -457,43 +494,49 @@ html.printing .weak-meta { font-size: 10.5px; }
 
   <!-- ============ RESULT ============ -->
   <section class="screen" id="screen-result">
-    <div class="card">
-      <svg class="holly" aria-hidden="true"><use href="#holly"/></svg>
-      <p class="card-eyebrow">SELF-CHECK RESULT</p>
-      <p class="to" id="res-date"></p>
-      <div class="score-wrap">
-        <div class="wreath">
-          <svg viewBox="0 0 168 168" aria-hidden="true">
-            <circle cx="84" cy="84" r="70" fill="none" stroke="#ece2cb" stroke-width="12"/>
-            <circle id="score-ring" cx="84" cy="84" r="70" fill="none" stroke="#2f7a55" stroke-width="12" stroke-linecap="round"
-              stroke-dasharray="439.8" stroke-dashoffset="439.8" transform="rotate(-90 84 84)" style="transition: stroke-dashoffset .9s ease"/>
-            <g fill="#b3202f"><circle cx="84" cy="14" r="5"/></g>
-          </svg>
-          <div class="score"><b id="res-score">0</b><span>/ 100점</span></div>
+    <div class="result-overview">
+      <div class="card">
+        <svg class="holly" aria-hidden="true"><use href="#holly"/></svg>
+        <p class="card-eyebrow">SELF-CHECK RESULT</p>
+        <p class="to" id="res-date"></p>
+        <div class="score-wrap">
+          <div class="wreath">
+            <svg viewBox="0 0 168 168" aria-hidden="true">
+              <circle cx="84" cy="84" r="70" fill="none" stroke="#ece2cb" stroke-width="12"/>
+              <circle id="score-ring" cx="84" cy="84" r="70" fill="none" stroke="#2f7a55" stroke-width="12" stroke-linecap="round"
+                stroke-dasharray="439.8" stroke-dashoffset="439.8" transform="rotate(-90 84 84)" style="transition: stroke-dashoffset .9s ease"/>
+              <g fill="#b3202f"><circle cx="84" cy="14" r="5"/></g>
+            </svg>
+            <div class="score"><b id="res-score">0</b><span>/ 100점</span></div>
+          </div>
+        </div>
+        <h2 class="headline" id="res-headline"></h2>
+        <div class="counts" id="res-counts"></div>
+
+        <details class="result-detail">
+          <summary class="sec">영역별 충족률</summary>
+          <div class="areas" id="res-areas"></div>
+        </details>
+
+        <details class="result-detail">
+          <summary class="sec" id="res-weak-title">새해 전에 챙길 항목</summary>
+          <div id="res-weak"></div>
+        </details>
+
+        <div class="res-foot">
+          <button type="button" class="btn" id="btn-copy">결과 복사</button>
+          <button type="button" class="btn" id="btn-print">인쇄</button>
+          <button type="button" class="btn" id="btn-retry">↻ 다시 진단</button>
         </div>
       </div>
-      <h2 class="headline" id="res-headline"></h2>
-      <div class="counts" id="res-counts"></div>
+      <p class="note">자가 응답에 기반한 참고용 결과이며, 법적 준수 여부에 대한 인증이나 감사를 대신하지 않습니다.</p>
 
-      <h3 class="sec">영역별 충족률</h3>
-      <div class="areas" id="res-areas"></div>
-
-      <h3 class="sec" id="res-weak-title">새해 전에 챙길 항목</h3>
-      <div id="res-weak"></div>
-
-      <div class="res-foot">
-        <button type="button" class="btn" id="btn-copy">결과 복사</button>
-        <button type="button" class="btn" id="btn-print">인쇄</button>
-        <button type="button" class="btn" id="btn-retry">↻ 다시 진단</button>
-      </div>
+      <a class="scroll-hint" href="#xcta">아래로 내려보세요 <span aria-hidden="true">↓</span></a>
     </div>
-    <p class="note">자가 응답에 기반한 참고용 결과이며, 법적 준수 여부에 대한 인증이나 감사를 대신하지 않습니다.</p>
-
-    <div class="scroll-hint" aria-hidden="true">카드가 한 장 더 있어요<span>↓</span></div>
 
     <!-- closing card: appears when scrolled into view -->
     <div class="xcta-stage">
-    <section class="xcta" id="xcta" aria-label="SADE 무료 사용 안내">
+    <section class="xcta" id="xcta" tabindex="-1" aria-label="SADE 무료 사용 안내">
       <canvas class="xcta-snow" aria-hidden="true"></canvas>
       <div class="xcta-in">
         <div class="x-line x-logo" aria-hidden="true"><svg><use href="#sade-santa"/></svg></div>
@@ -696,6 +739,7 @@ function headline(r) {
   return n + '개 중 ' + r.cnt.unknown + '개 항목의 조치 여부를 확인해야 합니다.';
 }
 function renderResult() {
+  document.querySelectorAll('#screen-result .result-detail').forEach((detail) => { detail.open = false; });
   const r = computeResult();
   const d = new Date();
   $('res-date').textContent = 'To. 우리 회사 API 담당자님 · ' + d.getFullYear() + '. ' + (d.getMonth() + 1) + '. ' + d.getDate() + '.';
@@ -803,12 +847,17 @@ $('btn-print').addEventListener('click', () => window.print());
 const A4_PX = 273 / 25.4 * 96 - 30; // printable height (297mm - 2x12mm margin) minus top room for the holly
 const PRINT_TITLE = 'API 보안 자가진단'; // browsers use the page title as the PDF file name
 let screenTitle = document.title;
+let closedForPrint = null;
 function preparePrint() {
   if (document.title !== PRINT_TITLE) screenTitle = document.title;
   document.title = PRINT_TITLE;
   document.documentElement.classList.add('printing');
   const card = document.querySelector('.screen.active .card');
   if (!card) return;
+  if (closedForPrint === null) {
+    closedForPrint = Array.from(card.querySelectorAll('.result-detail:not([open])'));
+    closedForPrint.forEach((detail) => { detail.open = true; });
+  }
   card.style.zoom = '';
   const h = card.getBoundingClientRect().height;
   if (h > A4_PX) card.style.zoom = String(Math.floor(A4_PX / h * 1000) / 1000);
@@ -816,6 +865,10 @@ function preparePrint() {
 function endPrint() {
   document.title = screenTitle;
   document.documentElement.classList.remove('printing');
+  if (closedForPrint !== null) {
+    closedForPrint.forEach((detail) => { detail.open = false; });
+    closedForPrint = null;
+  }
   document.querySelectorAll('.card').forEach((c) => { c.style.zoom = ''; });
 }
 window.addEventListener('beforeprint', preparePrint);
