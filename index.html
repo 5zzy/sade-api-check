@@ -27,12 +27,15 @@
   --gold-2: #e8cd86;
   --sans: 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --serif: var(--sans);
+  /* 1% of the screen height; small-viewport units where supported, so phone toolbars do not cut the layout */
+  --vh: 1vh;
 }
+@supports (height: 1svh) { :root { --vh: 1svh; } }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; padding: 0; }
 /* keep the scrollbar space on every screen, so the long result page does not shift the card sideways */
-html { scrollbar-gutter: stable both-edges; }
+html { scrollbar-gutter: stable both-edges; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   min-height: 100vh;
   font-family: var(--sans);
@@ -71,10 +74,6 @@ main { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding
 }
 /* the small note under the card should not push the card off-center */
 #screen-intro.active > .note, #screen-quiz.active > .note { margin-bottom: calc(-18px - 1.6em); }
-#screen-result {
-  --result-top: clamp(60px, 8.5svh, 88px);
-  padding-top: var(--result-top);
-}
 .screen { display: none; }
 .screen.active { display: block; animation: fadein .25s ease-out both; }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
@@ -208,23 +207,67 @@ main { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding
 .q-foot .spacer { flex: 1; }
 
 /* ---------- result ---------- */
+/* the result is a second full-screen page right below the opening card; the card sits in its middle,
+   or starts near the top and flows on when it is taller than the screen */
 .result-overview {
-  display: flex;
-  flex-direction: column;
-  min-height: min(740px, calc(100svh - var(--result-top) - clamp(32px, 7svh, 72px)));
+  display: flex; flex-direction: column; justify-content: center;
+  /* lvh: when phone toolbars collapse, the page still fills the screen, so no strip of the opening card shows */
+  min-height: 100vh; min-height: 100lvh;
+  /* the holly sticks 26px above the card */
+  padding-top: calc(26px + clamp(20px, calc(4 * var(--vh)), 40px));
+  padding-bottom: clamp(20px, calc(4 * var(--vh)), 40px);
 }
-.result-overview > .card { padding-block: clamp(24px, 4.4svh, 40px) clamp(16px, 2.9svh, 26px); }
-.result-overview .card-eyebrow { margin-bottom: 6px; }
+/* card and note are hidden until scrolled into view (see revealResult); only they move, the section box
+   never does, so the "결과 보기" scroll target stays put.
+   Entrance: the card rises, unblurs and settles; then its parts follow one by one (--d = their delay).
+   Transitions sit on the .is-in state only, so a reset (show) hides everything at once. */
+.result-overview > .card { opacity: 0; transform: translateY(40px) scale(.98); filter: blur(6px); }
+.result-overview.is-in > .card {
+  opacity: 1; transform: none; filter: none;
+  transition: opacity .8s ease-out, transform .95s cubic-bezier(.22, 1, .36, 1), filter .8s cubic-bezier(.22, 1, .36, 1);
+}
+.result-overview.is-anim > .card { will-change: opacity, transform, filter; }
+/* the parts (never the holly, which has its own transform) */
+.result-overview .card > :is(.card-eyebrow, .to, .score-wrap, .headline, .counts, .result-detail, .res-foot),
+.result-overview > .note { opacity: 0; transform: translateY(14px); }
+.result-overview.is-in .card > :is(.card-eyebrow, .to, .score-wrap, .headline, .counts, .result-detail, .res-foot),
+.result-overview.is-in > .note {
+  opacity: 1; transform: none;
+  transition: opacity .6s ease-out var(--d, 0s), transform .6s cubic-bezier(.22, 1, .36, 1) var(--d, 0s);
+}
+/* 80ms steps; the score count-up starts with the ring (RING_DELAY in revealResult) */
+.result-overview .card > :is(.card-eyebrow, .to) { --d: .14s; }
+.result-overview .card > .score-wrap { --d: .22s; }
+.result-overview .card > .headline { --d: .30s; }
+.result-overview .card > .counts { --d: .38s; }
+.result-overview .card > .result-detail { --d: .46s; }
+.result-overview .card > .result-detail + .result-detail { --d: .54s; }
+.result-overview .card > .res-foot { --d: .62s; }
+.result-overview > .note { --d: .74s; }
+/* bottom padding keeps the footer buttons inside the gold frame (inset 10px + ~5px inset shadow) */
+.result-overview > .card { padding-block: clamp(30px, 5.2svh, 46px) clamp(30px, 4svh, 36px); }
+/* room for the holly when the "결과 보기" link scrolls here */
+#res-card { scroll-margin-top: 40px; }
+#res-card:focus { outline: none; }
+#res-card:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
+/* header breathing room: eyebrow -> "To." line -> score ring (print keeps its own tighter values) */
+.result-overview .card-eyebrow { margin-bottom: 10px; }
+.result-overview .score-wrap { margin-top: 12px; }
 .result-overview .note { margin-top: 10px; }
 .to { font-family: var(--serif); color: var(--ink-3); margin: 0 0 4px; text-align: center; font-size: 14px; }
 .score-wrap { display: flex; justify-content: center; margin: 4px 0 8px; }
-.wreath { position: relative; width: clamp(88px, 15svh, 144px); aspect-ratio: 1; }
+/* one size drives the ring and its text: the inner hole is ~76% of --ring (r=70, stroke 12, 168 box),
+   so "100" + "/ 100점" always sit inside it */
+.wreath {
+  --ring: clamp(108px, calc(17 * var(--vh)), 144px);
+  position: relative; width: var(--ring); height: var(--ring);
+}
 .wreath svg { display: block; width: 100%; height: 100%; }
 .score {
   position: absolute; inset: 0; display: grid; place-content: center; text-align: center;
 }
-.score b { font-family: var(--serif); font-size: clamp(32px, 5.4svh, 46px); line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
-.score span { font-size: 12.5px; color: var(--ink-3); margin-top: 4px; }
+.score b { font-family: var(--serif); font-size: calc(var(--ring) * .28); line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.score span { font-size: max(11px, calc(var(--ring) * .09)); line-height: 1.25; color: var(--ink-3); margin-top: calc(var(--ring) * .02); white-space: nowrap; }
 .headline {
   font-family: var(--serif); font-weight: 700; font-size: clamp(20px, 4.8vw, 25px); line-height: 1.45;
   text-align: center; margin: 0 0 10px; word-break: keep-all;
@@ -270,20 +313,17 @@ main { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding
 .weak-meta a { color: var(--green); }
 .empty { color: var(--ink-2); font-size: 14px; padding: 8px 0 4px; }
 .res-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--line); }
-.res-foot .btn { padding-inline: 12px; }
+.res-foot .btn { padding-inline: 12px; white-space: nowrap; }
 
-.scroll-hint {
-  display: inline-flex; align-items: center; gap: 8px;
-  min-height: 44px; margin: auto auto 0; padding: 8px 12px;
-  color: var(--gold-2); font-size: clamp(17px, 2.6vw, 20px); font-weight: 800;
-  text-decoration: none;
-}
-.scroll-hint:hover { text-decoration: underline; text-underline-offset: 4px; }
-.scroll-hint span { animation: bob 1.6s ease-in-out infinite; font-size: 24px; line-height: 1; }
 @keyframes bob { 50% { transform: translateY(4px); } }
 
-/* ---------- closing card (CTA) ---------- */
-.xcta-stage { padding-bottom: 24px; }
+/* ---------- opening card (CTA): fills the whole first screen; the result card waits below the fold ---------- */
+.xcta-stage {
+  display: flex; flex-direction: column; justify-content: center;
+  min-height: 100vh; min-height: calc(100 * var(--vh));
+  /* top padding clears the floating header; the card sits in the middle of the screen */
+  padding: clamp(64px, calc(9 * var(--vh)), 88px) 0;
+}
 .xcta {
   position: relative; overflow: hidden;
   width: 100%;
@@ -295,6 +335,10 @@ main { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding
     radial-gradient(circle at 100% 100%, #d9f0e2 0, transparent 50%),
     #fffaf6;
   box-shadow: 0 24px 60px #00000055;
+  /* --leave (0..1) is set while scrolling from this card down to the result (see setCtaFade):
+     the card eases back a little as the result comes up */
+  opacity: calc(1 - .6 * var(--leave, 0));
+  transform: scale(calc(1 - .04 * var(--leave, 0)));
 }
 .xcta-snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .xcta-in { position: relative; }
@@ -304,8 +348,9 @@ main { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding
 .xcta.is-in .x-from { transition-delay: .15s; }
 .xcta.is-in .x-greet { transition-delay: .3s; }
 .xcta.is-in .x-ask { transition-delay: .9s; }
-.xcta.is-in .x-btn { transition-delay: 1.6s; }
-.xcta.is-in .x-btn:hover { transition-delay: 0s; }
+/* the button row carries the reveal (and its delay), so the buttons' own hover has no delay */
+.xcta.is-in .x-actions { transition-delay: 1.6s; }
+.xcta.is-in .x-next { transition-delay: 1.9s; }
 /* the hat sticks out to the right, so nudge right until the S body sits on the center line */
 .x-logo { display: block; position: relative; left: 4px; width: 56px; height: 70px; margin: 0 auto 14px; color: #1d1a18; }
 .x-logo svg { width: 100%; height: 100%; display: block; overflow: visible; transform-origin: 50% 100%; }
@@ -323,16 +368,37 @@ main { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding
   margin: 0 0 30px; word-break: keep-all;
 }
 .x-ask strong { color: #e5383b; font-weight: 800; }
-.x-btn {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 16px 26px; border-radius: 16px;
-  background: #e5383b; color: #fff; font-weight: 700; font-size: clamp(15px, 4.2vw, 17px);
-  text-decoration: none; word-break: keep-all; line-height: 1.4;
-  box-shadow: 0 10px 24px #e5383b4d;
-  transition: transform .2s, box-shadow .2s, background .2s, opacity .7s ease;
+/* two links side by side: demo (primary, red) and GitHub (secondary, white).
+   Two equal 1fr columns in a shrink-to-fit grid: both take the width of the longer label, and one row
+   gives both the same height. Same 1px border, padding, radius, type and a matching soft shadow. */
+.x-actions {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+  width: -webkit-fit-content; width: fit-content; margin: 0 auto;
 }
-.x-btn:hover { background: #cf2a2e; transform: translateY(-2px); box-shadow: 0 14px 28px #e5383b66; }
-.x-btn:focus-visible { outline: 3px solid #1d1a18; outline-offset: 3px; }
+.x-btn, .x-gh {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 15px 24px; border: 1px solid transparent; border-radius: 16px;
+  font-weight: 700; font-size: clamp(15px, 4.2vw, 17px);
+  text-decoration: none; white-space: nowrap; line-height: 1.4;
+  transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease, border-color .2s ease;
+}
+.x-btn { background: #e5383b; border-color: #e5383b; color: #fff; box-shadow: 0 6px 14px -4px #e5383b66, 0 1px 2px #1d1a181f; }
+.x-btn:hover { background: #cf2a2e; border-color: #cf2a2e; transform: translateY(-2px); box-shadow: 0 10px 18px -6px #e5383b80, 0 2px 4px #1d1a181f; }
+.x-gh { background: #ffffff; border-color: #1d1a1829; color: #1d1a18; box-shadow: 0 6px 14px -4px #1d1a1829, 0 1px 2px #1d1a181f; }
+.x-gh:hover { border-color: #1d1a1847; transform: translateY(-2px); box-shadow: 0 10px 18px -6px #1d1a183d, 0 2px 4px #1d1a181f; }
+.x-gh svg { flex: none; width: 1.1em; height: 1.1em; display: block; }
+:is(.x-btn, .x-gh):focus-visible { outline: 3px solid #1d1a18; outline-offset: 3px; }
+/* secondary: a quiet link down to the result, read after the pitch */
+.x-next { margin: 30px 0 0; }
+.x-ready { margin: 0; font-size: 13px; line-height: 1.4; color: #6b625c; }
+.x-next-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 44px; padding: 6px 12px; border-radius: 10px;
+  color: #1d1a18; font-size: 15px; font-weight: 700; text-decoration: none;
+}
+.x-next-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.x-next-link span { animation: bob 1.6s ease-in-out infinite; font-size: 18px; line-height: 1; }
+.x-next-link:focus-visible { outline: 3px solid #1d1a18; outline-offset: 2px; }
 
 @media (max-width: 560px) {
   .card { padding: 50px 22px 28px; }
@@ -344,40 +410,84 @@ main { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding
   .garland { margin-inline: -4px; }
   .bauble { width: 17px; height: 17px; }
   .bauble.yes::after, .bauble.no::after, .bauble.unknown::after { top: 3px; left: 3px; }
+
+  .xcta { padding-inline: 18px; }
+  /* phones: the two links stack in one column, full width up to 320px, both the same size */
+  .x-actions { grid-template-columns: minmax(0, 320px); justify-content: center; width: 100%; gap: 8px; }
+  .x-btn, .x-gh { padding: 12px 19px; }
+  .x-next { margin-top: 24px; }
+  /* result footer: three buttons stay on one line inside the frame at 360px */
+  .res-foot { gap: 6px; }
+  .res-foot .btn { min-height: 40px; font-size: 14px; padding-block: 8px; }
 }
 @media (max-height: 720px) {
-  .result-overview > .card { padding-block: 20px 14px; }
-  .result-overview .wreath { width: clamp(72px, 11.5svh, 88px); }
+  .result-overview > .card { padding-block: 24px 30px; }
+  .result-overview .wreath { --ring: clamp(100px, calc(15 * var(--vh)), 112px); }
   .result-overview .note { margin-top: 6px; }
-  .result-overview .card-eyebrow { margin-bottom: 2px; }
+  .result-overview .card-eyebrow { margin-bottom: 6px; }
+  .result-overview .score-wrap { margin-top: 8px; }
   .result-overview .counts { margin-bottom: 8px; }
   .result-overview .headline { font-size: clamp(18px, 4.5vw, 22px); margin-bottom: 6px; }
   .result-overview .res-foot { margin-top: 8px; padding-top: 6px; }
+  /* opening card a bit tighter, so it fits on one screen; header room on top, less below */
+  .xcta-stage { padding: 60px 0 20px; }
+  .xcta { padding-block: 36px 28px; }
+  .x-logo { width: 46px; height: 58px; margin-bottom: 10px; }
+  .x-from { margin-bottom: 14px; }
+  .x-ask { margin-bottom: 22px; }
+  .x-next { margin-top: 20px; }
+}
+/* phones with both browser toolbars showing */
+@media (max-height: 600px) {
+  .xcta-stage { padding: 56px 0 12px; }
+  .xcta { padding-block: 28px 20px; }
+  .x-logo { width: 38px; height: 48px; margin-bottom: 8px; }
+  .x-from { margin-bottom: 10px; }
+  .x-greet { margin-bottom: 6px; }
+  .x-ask { font-size: clamp(20px, 5.6vw, 28px); margin-bottom: 16px; }
+  .x-btn, .x-gh { padding-block: 11px; }
+  .x-next { margin-top: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .screen.active, .scroll-hint span, .xcta.is-in .x-logo svg { animation: none; }
+  .screen.active, .x-next-link span, .xcta.is-in .x-logo svg { animation: none; }
   .x-line { opacity: 1; transform: none; transition: none; }
-  .bar i, .choice, .bauble { transition: none; }
+  /* !important: must beat the .is-in entrance rules (higher specificity) for the whole result page */
+  .result-overview > *,
+  .result-overview .card > :is(.card-eyebrow, .to, .score-wrap, .headline, .counts, .result-detail, .res-foot) {
+    opacity: 1 !important; transform: none !important; filter: none !important; transition: none !important;
+  }
+  .xcta { opacity: 1; transform: none; }
+  .bar i, .choice, .bauble, .x-btn, .x-gh { transition: none; }
 }
 /* ---------- print: result on one A4 page ---------- */
 @page { size: A4; margin: 12mm; }
 @media print {
   body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .result-overview { display: block; min-height: 0; }
+  .result-overview > *,
+  .result-overview .card > :is(.card-eyebrow, .to, .score-wrap, .headline, .counts, .result-detail, .res-foot) {
+    opacity: 1 !important; transform: none !important; filter: none !important; transition: none !important;
+  }
+  .xcta { opacity: 1; transform: none; }
 }
 html.printing body { background: #fff; }
-html.printing :is(#snow, .top, .note, .scroll-hint, .xcta-stage, .res-foot) { display: none !important; }
+html.printing :is(#snow, .top, .note, .xcta-stage, .res-foot) { display: none !important; }
 html.printing main { width: 186mm; max-width: none; margin: 0; padding: 26px 0 0; }
 html.printing #screen-result { padding-top: 0; }
-html.printing .result-overview { display: block; min-height: 0; }
+html.printing .result-overview { display: block; min-height: 0; padding-top: 0; padding-bottom: 0; }
+html.printing .result-overview > *,
+html.printing .result-overview .card > :is(.card-eyebrow, .to, .score-wrap, .headline, .counts, .result-detail, .res-foot) {
+  opacity: 1 !important; transform: none !important; filter: none !important; transition: none !important;
+}
+html.printing #score-ring { transition: none !important; }
 html.printing .screen.active { animation: none; }
-html.printing .card { box-shadow: none; padding: 34px 30px 18px; border-radius: 12px; break-inside: avoid; }
+html.printing .card { box-shadow: none; padding: 34px 30px 18px; border-radius: 12px; break-inside: avoid; outline: none; }
 html.printing .holly { top: -24px; }
 html.printing .card-eyebrow { margin-bottom: 6px; }
 html.printing .to { font-size: 12.5px; }
 html.printing .score-wrap { margin: 4px 0 8px; }
-html.printing .wreath { width: 116px; height: 116px; }
-html.printing .score b { font-size: 32px; }
-html.printing .score span { font-size: 11px; margin-top: 2px; }
+/* 116px ring -> 32px number, 11px label (text follows --ring) */
+html.printing .wreath { --ring: 116px; }
 html.printing .headline { font-size: 18px; margin-bottom: 8px; }
 html.printing .counts { margin-bottom: 14px; }
 html.printing .chip { font-size: 11.5px; padding: 3px 10px; }
@@ -491,8 +601,32 @@ html.printing .weak-meta { font-size: 10.5px; }
 
   <!-- ============ RESULT ============ -->
   <section class="screen" id="screen-result">
+    <!-- opening card: the first thing on the result screen; the result card waits just below -->
+    <div class="xcta-stage">
+    <section class="xcta" id="xcta" tabindex="-1" aria-label="SADE 데모 안내">
+      <canvas class="xcta-snow" aria-hidden="true"></canvas>
+      <div class="xcta-in">
+        <div class="x-line x-logo" aria-hidden="true"><svg><use href="#sade-santa"/></svg></div>
+        <p class="x-line x-from">🎁 From. SADE</p>
+        <p class="x-line x-greet">🎄 올 한 해 수고 많으셨어요.</p>
+        <p class="x-line x-ask">혹시 API 속 <strong>잠재적인 위험</strong>,<br>새해 전에 정리하고 싶으신가요?</p>
+        <div class="x-line x-actions">
+          <a class="x-btn" href="https://sade.kr/" target="_blank" rel="noopener">SADE 데모 체험하기 <span aria-hidden="true">→</span></a>
+          <a class="x-gh" href="https://github.com/BoB-15th-SADE/sade-api" target="_blank" rel="noopener">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+            GitHub 보러가기
+          </a>
+        </div>
+        <div class="x-line x-next">
+          <p class="x-ready">진단 결과가 준비됐어요</p>
+          <a class="x-next-link" id="to-result" href="#res-card">내 진단 결과 보기 <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+    </section>
+    </div>
+
     <div class="result-overview">
-      <div class="card">
+      <div class="card" id="res-card" tabindex="-1" role="region" aria-label="내 진단 결과">
         <svg class="holly" aria-hidden="true"><use href="#holly"/></svg>
         <p class="card-eyebrow">SELF-CHECK RESULT</p>
         <p class="to" id="res-date"></p>
@@ -527,22 +661,6 @@ html.printing .weak-meta { font-size: 10.5px; }
         </div>
       </div>
       <p class="note">자가 응답에 기반한 참고용 결과이며, 법적 준수 여부에 대한 인증이나 감사를 대신하지 않습니다.</p>
-
-      <a class="scroll-hint" href="#xcta">아래로 내려보세요 <span aria-hidden="true">↓</span></a>
-    </div>
-
-    <!-- closing card: appears when scrolled into view -->
-    <div class="xcta-stage">
-    <section class="xcta" id="xcta" tabindex="-1" aria-label="SADE 데모 안내">
-      <canvas class="xcta-snow" aria-hidden="true"></canvas>
-      <div class="xcta-in">
-        <div class="x-line x-logo" aria-hidden="true"><svg><use href="#sade-santa"/></svg></div>
-        <p class="x-line x-from">🎁 From. SADE</p>
-        <p class="x-line x-greet">🎄 올 한 해 수고 많으셨어요.</p>
-        <p class="x-line x-ask">혹시 API 속 <strong>잠재적인 위험</strong>,<br>새해 전에 정리하고 싶으신가요?</p>
-        <a class="x-line x-btn" href="https://sade.kr/" target="_blank" rel="noopener">SADE 데모 체험하기 <span aria-hidden="true">→</span></a>
-      </div>
-    </section>
     </div>
   </section>
 </main>
@@ -630,6 +748,8 @@ function show(name) {
   if (name === 'intro') renderIntro();
   if (name === 'quiz') { renderQuiz(); lockQuizHeight(); }
   if (name === 'result') renderResult();
+  // the opening card eases back while scrolling down to the result, on the result screen only
+  setCtaFade(name === 'result');
   window.scrollTo(0, 0);
 }
 
@@ -748,8 +868,7 @@ function renderResult() {
   const ring = $('score-ring');
   ring.style.stroke = r.score >= 80 ? '#2f7a55' : r.score >= 50 ? '#c9a24a' : '#b3202f';
   ring.style.strokeDashoffset = '439.8';
-  animateScore(r.score);
-  requestAnimationFrame(() => requestAnimationFrame(() => { ring.style.strokeDashoffset = String(439.8 * (1 - r.score / 100)); }));
+  $('res-score').textContent = '0';
 
   $('res-areas').innerHTML = AREAS.map((a) => {
     const p = pct(r.list.filter((q) => q.area === a.id));
@@ -758,9 +877,8 @@ function renderResult() {
       '<span class="bar"><i data-w="' + (p || 0) + '"></i></span>' +
       '<span class="area-val' + (p == null ? ' na' : '') + '">' + (p == null ? '해당없음' : p + '%') + '</span></div>';
   }).join('');
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    document.querySelectorAll('#res-areas .bar i').forEach((i) => { i.style.width = i.dataset.w + '%'; });
-  }));
+  // the count-up, ring and bars play when the card is revealed (see revealResult), so they are seen
+  pendingPlay = (instant) => playScore(r.score, instant);
 
   $('res-weak-title').innerHTML = '새해 전에 챙길 항목' + (r.weak.length ? ' <small>' + r.weak.length + '개</small>' : '');
   $('res-weak').innerHTML = r.weak.length ? r.weak.map((q) => {
@@ -773,6 +891,17 @@ function renderResult() {
   }).join('') : '<p class="empty">보완이 필요한 항목이 없습니다. 멋진 한 해였네요! 🎉</p>';
 
   resetCta();
+  resetReveal();
+}
+function playScore(score, instant) {
+  const ring = $('score-ring');
+  const fill = () => {
+    ring.style.strokeDashoffset = String(439.8 * (1 - score / 100));
+    document.querySelectorAll('#res-areas .bar i').forEach((i) => { i.style.width = i.dataset.w + '%'; });
+  };
+  if (instant) { $('res-score').textContent = score; fill(); return; }
+  animateScore(score);
+  requestAnimationFrame(() => requestAnimationFrame(fill));
 }
 function animateScore(target) {
   const el = $('res-score');
@@ -806,7 +935,7 @@ function copyText(text) {
   fallback();
 }
 
-/* ---------------- closing card: reveal on scroll ---------------- */
+/* ---------------- opening card: reveal when in view (on load, since it sits at the top) ---------------- */
 let ctaObserver = null;
 function resetCta() {
   const cta = $('xcta');
@@ -818,6 +947,80 @@ function resetCta() {
   }, { threshold: 0.35 });
   ctaObserver.observe(cta);
   sizeCtaSnow();
+}
+
+/* ---------------- opening card: eases back (fades, shrinks a little) as the result scrolls up over it ---------------- */
+let ctaFadeOn = false;
+let ctaFadeFrame = 0;
+const ctaStage = () => document.querySelector('#screen-result .xcta-stage');
+function ctaFadeUpdate() {
+  ctaFadeFrame = 0;
+  if (!ctaFadeOn) return;
+  // 0 at the top, 1 after one opening-card screen of scrolling
+  const h = ctaStage().offsetHeight || window.innerHeight;
+  const p = Math.min(1, Math.max(0, window.scrollY / h));
+  ctaStage().style.setProperty('--leave', p.toFixed(3));
+}
+function onCtaScroll() { if (!ctaFadeFrame) ctaFadeFrame = requestAnimationFrame(ctaFadeUpdate); }
+function setCtaFade(on) {
+  on = on && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (on !== ctaFadeOn) {
+    const method = on ? 'addEventListener' : 'removeEventListener';
+    window[method]('scroll', onCtaScroll, { passive: true });
+    window[method]('resize', onCtaScroll, { passive: true });
+    ctaFadeOn = on;
+  }
+  if (ctaFadeFrame) { cancelAnimationFrame(ctaFadeFrame); ctaFadeFrame = 0; }
+  ctaStage().style.removeProperty('--leave');
+}
+
+/* ---------------- result card: rises in softly when scrolled into view, its parts follow, then the score plays ---------------- */
+let revealObserver = null;
+let pendingPlay = null;   // set by renderResult, waits for the reveal
+let queuedPlay = null;    // revealed, waiting for the ring's turn in the cascade
+let playTimer = null;
+let animTimer = null;
+const RING_DELAY = 300;   // ms: the ring's cascade step (--d .22s) plus a beat, so the count-up starts as it appears
+const resultBox = () => document.querySelector('#screen-result .result-overview');
+function runQueuedPlay(instant) {
+  clearTimeout(playTimer); playTimer = null;
+  const play = queuedPlay; queuedPlay = null;
+  if (play) play(instant);
+}
+function revealResult(instant) {
+  if (revealObserver) { revealObserver.disconnect(); revealObserver = null; }
+  const box = resultBox();
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const animate = !instant && !reduce && !box.classList.contains('is-in');
+  box.classList.add('is-in');
+  // will-change only while the entrance runs (card ~.95s, last part ends ~1.35s)
+  if (animate) {
+    box.classList.add('is-anim');
+    clearTimeout(animTimer);
+    animTimer = setTimeout(() => box.classList.remove('is-anim'), 1500);
+  }
+  // printing mid-cascade: finish the score at once
+  if (instant && queuedPlay) runQueuedPlay(true);
+  if (pendingPlay) {
+    queuedPlay = pendingPlay; pendingPlay = null;
+    if (animate) playTimer = setTimeout(() => runQueuedPlay(false), RING_DELAY);
+    else runQueuedPlay(instant);
+  }
+}
+function resetReveal() {
+  const box = resultBox();
+  box.classList.remove('is-in', 'is-anim');
+  clearTimeout(animTimer); animTimer = null;
+  clearTimeout(playTimer); playTimer = null; queuedPlay = null;
+  if (revealObserver) { revealObserver.disconnect(); revealObserver = null; }
+  if (!('IntersectionObserver' in window)) { revealResult(); return; }
+  // the section is at least a screen tall, so watch its top edge: reveal once it is ~25% up into the screen,
+  // so the entrance plays in view while the user is still scrolling (works however tall the section gets).
+  // Revealed once, it stays: the observer is dropped until show('result') calls this again
+  revealObserver = new IntersectionObserver((entries) => {
+    entries.forEach((e) => { if (e.isIntersecting) revealResult(); });
+  }, { rootMargin: '0px 0px -25% 0px' });
+  revealObserver.observe(box);
 }
 
 /* ---------------- events ---------------- */
@@ -838,6 +1041,16 @@ $('baubles').addEventListener('click', (e) => {
 $('btn-prev').addEventListener('click', () => { clearTimeout(advanceTimer); state.idx -= 1; save(); renderQuiz(); });
 $('btn-reset').addEventListener('click', () => { clearTimeout(advanceTimer); state.answers = {}; state.idx = 0; save(); renderQuiz(); });
 $('btn-finish').addEventListener('click', () => show('result'));
+$('to-result').addEventListener('click', (e) => {
+  e.preventDefault();
+  const card = $('res-card');
+  const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // the result page starts where the opening card's stage ends; land exactly on its top edge.
+  // only the card inside moves, so this box does not; the observer starts the same entrance on the way
+  const top = Math.ceil(resultBox().getBoundingClientRect().top + window.scrollY);
+  window.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' });
+  card.focus({ preventScroll: true });
+});
 $('btn-copy').addEventListener('click', () => copyText(resultMarkdown()));
 $('btn-print').addEventListener('click', () => window.print());
 /* print: compact layout, then shrink the card if it is still taller than one A4 page */
@@ -849,6 +1062,8 @@ function preparePrint() {
   if (document.title !== PRINT_TITLE) screenTitle = document.title;
   document.title = PRINT_TITLE;
   document.documentElement.classList.add('printing');
+  // printed before scrolling down: show the card with its final score, no animation
+  if ($('screen-result').classList.contains('active')) revealResult(true);
   const card = document.querySelector('.screen.active .card');
   if (!card) return;
   if (closedForPrint === null) {
