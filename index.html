@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SADE API 보안 자가진단 · Merry Christmas</title>
+<meta name="description" content="NIST SP 800-228, KISA, 개인정보보호위원회 권고 기준으로 우리 조직의 API 보안 관리 수준을 점검합니다." />
+<meta property="og:title" content="SADE API 보안 자가진단 · Merry Christmas" />
+<meta name="theme-color" content="#0d2119" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -9 110 138'%3E%3Cpath fill='%231d1a18' d='M34 26 H61 C74 26 81 33 81 43 C81 55 70 60 57 60 H38 Q33 60 30 58 C28 62 34 66 41 67 L61 70 C77 72 86 82 86 94 C86 113 67 122 44 122 C20 122 2 113 2 99 C2 90 10 85 17 88 C23 91 25 99 36 102 C45 105 59 102 61 95 C64 87 53 85 43 84 L26 81 C10 77 3 69 3 56 C3 39 16 26 34 26 Z'/%3E%3Cpath fill='%23e5383b' d='M56 20 L94 1 Q98 -1 97 4 L87 39 Q83 25 69 22 Q63 20 56 20 Z'/%3E%3Cpath d='M57 20 Q63 20 69 22 Q83 25 87 38' stroke='%23fff' stroke-width='8' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='96' cy='0' r='7' fill='%23fff'/%3E%3Cg fill='%237fe0c4'%3E%3Crect x='37' y='37' width='8' height='17' rx='4'/%3E%3Crect x='57' y='37' width='8' height='17' rx='4'/%3E%3C/g%3E%3C/svg%3E" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<style>
+:root {
+  --night: #0d2119;
+  --night-2: #12301f;
+  --paper: #fbf6ea;
+  --paper-2: #f4ecd9;
+  --ink: #2b211b;
+  --ink-2: #5d5148;
+  --ink-3: #8c8076;
+  --line: #e4d8bf;
+  --red: #b3202f;
+  --red-deep: #8c1724;
+  --green: #1f5c3f;
+  --green-2: #2f7a55;
+  --gold: #c9a24a;
+  --gold-2: #e8cd86;
+  --sans: 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --serif: var(--sans);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; padding: 0; }
+/* keep the scrollbar space on every screen, so the long result page does not shift the card sideways */
+html { scrollbar-gutter: stable both-edges; }
+body {
+  min-height: 100vh;
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse 70% 50% at 85% 0%, #24523a 0, transparent 70%),
+    radial-gradient(ellipse 60% 50% at 0% 100%, #173d2a 0, transparent 70%),
+    var(--night);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+button { font-family: inherit; }
+#snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+
+/* ---------- top bar ---------- */
+.top {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 2;
+  max-width: 760px; margin: 0 auto; padding: 18px 16px 0;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  color: #e9e1cf;
+}
+.brand { display: flex; align-items: center; gap: 10px; background: none; border: 0; color: inherit; cursor: pointer; padding: 0; }
+.brand-logo { width: 24px; height: 30px; display: block; color: #fbf6ea; --eye: #1f5c3f; margin-top: -4px; }
+.brand-name { font-weight: 700; letter-spacing: .14em; font-size: 14px; }
+.brand-sub { font-size: 13px; color: #b9c7bb; }
+
+/* ---------- screens ---------- */
+main { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding: 0 16px; }
+/* intro & quiz sit in the middle of the screen; the header floats above */
+#screen-intro.active, #screen-quiz.active {
+  display: flex; flex-direction: column; justify-content: center;
+  min-height: 100vh; min-height: 100svh; padding: 76px 0;
+}
+/* the small note under the card should not push the card off-center */
+#screen-intro.active > .note, #screen-quiz.active > .note { margin-bottom: calc(-18px - 1.6em); }
+#screen-result { padding-top: 88px; }
+.screen { display: none; }
+.screen.active { display: block; animation: fadein .25s ease-out both; }
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- the card ---------- */
+.card {
+  position: relative;
+  background:
+    radial-gradient(ellipse at 50% -20%, #fffdf6 0, transparent 60%),
+    var(--paper);
+  border-radius: 18px;
+  box-shadow: 0 30px 80px #00000066, 0 2px 0 #ffffff inset;
+  padding: 56px 44px 36px;
+}
+.card::before {
+  content: ''; position: absolute; inset: 10px; border-radius: 11px; pointer-events: none;
+  border: 1.5px solid var(--gold);
+  box-shadow: inset 0 0 0 4px var(--paper), inset 0 0 0 5px #c9a24a66;
+}
+.holly {
+  position: absolute; top: -26px; left: 50%; transform: translateX(-50%);
+  width: 92px; height: 52px;
+}
+.card-eyebrow {
+  text-align: center; margin: 0 0 14px;
+  font-size: 12.5px; letter-spacing: .18em; font-weight: 700; color: var(--red);
+}
+.card-eyebrow::before, .card-eyebrow::after { content: '✦'; color: var(--gold); margin: 0 10px; font-size: 10px; vertical-align: 2px; }
+.title {
+  font-family: var(--serif); font-weight: 700;
+  font-size: clamp(30px, 7vw, 46px); line-height: 1.25; letter-spacing: -.03em;
+  text-align: center; margin: 0 0 14px; color: var(--ink); word-break: keep-all;
+}
+.title em { font-style: normal; color: var(--green); }
+.lead { text-align: center; color: var(--ink-2); margin: 0 auto 26px; max-width: 30em; word-break: keep-all; }
+.std { text-align: center; font-size: 12.5px; color: var(--ink-3); margin: 0 0 28px; word-break: keep-all; }
+.divider { display: flex; align-items: center; gap: 12px; color: var(--gold); margin: 0 0 22px; font-size: 12px; }
+.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
+
+/* toggle */
+.opt { word-break: keep-all;
+  display: flex; align-items: center; gap: 12px; width: 100%; max-width: 440px; margin: 0 auto 8px;
+  padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fffdf7;
+  cursor: pointer; text-align: left; font-size: 14px; color: var(--ink-2);
+}
+.opt:hover { border-color: var(--gold); }
+.opt-box {
+  flex: none; width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid #bfae8f; background: #fff;
+  display: grid; place-items: center; color: #fff; font-size: 13px; line-height: 1;
+}
+.opt[aria-pressed="true"] { color: var(--ink); border-color: #c9a24aaa; }
+.opt[aria-pressed="true"] .opt-box { background: var(--green); border-color: var(--green); }
+.opt[aria-pressed="true"] .opt-box::after { content: '✓'; }
+.opt-note { text-align: center; font-size: 12.5px; color: var(--ink-3); margin: 6px 0 26px; }
+
+/* buttons */
+.actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; padding: 10px 18px; border-radius: 999px;
+  font-size: 14.5px; font-weight: 500; color: var(--ink); text-decoration: none;
+  background: #fffdf7; border: 1px solid var(--line); cursor: pointer;
+  transition: background .15s, border-color .15s, transform .15s, box-shadow .15s;
+}
+.btn:hover { border-color: var(--gold); background: #fff; }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn-red { background: var(--red); border-color: var(--red); color: #fff; font-weight: 700; box-shadow: 0 6px 18px #b3202f40; }
+.btn-red:hover { background: var(--red-deep); border-color: var(--red-deep); transform: translateY(-1px); }
+.btn-red:disabled:hover { background: var(--red); transform: none; }
+.btn-ghost { background: transparent; border-color: transparent; color: var(--ink-2); }
+.btn-ghost:hover { background: var(--paper-2); border-color: transparent; }
+.btn-lg { min-height: 52px; padding: 12px 26px; font-size: 16px; }
+:where(button, a):focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.note { text-align: center; font-size: 12px; color: #b9c7bb; margin: 18px 0 0; word-break: keep-all; }
+
+/* ---------- quiz ---------- */
+.garland { position: relative; margin: -14px -8px 26px; height: 46px; }
+.garland svg.wire { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.baubles { position: absolute; inset: 0; display: flex; justify-content: space-between; padding: 0 4%; }
+.bauble {
+  position: relative; width: 20px; height: 20px; margin-top: var(--y, 10px);
+  border-radius: 50%; border: 1.5px solid #cdbb98; background: #fffdf7;
+  padding: 0; cursor: default;
+  transition: background .25s, border-color .25s, transform .25s;
+}
+.bauble::before {
+  content: ''; position: absolute; top: -5px; left: 50%; transform: translateX(-50%);
+  width: 7px; height: 4px; border-radius: 1px; background: var(--gold);
+}
+.bauble.yes { background: var(--green-2); border-color: var(--green-2); }
+.bauble.no { background: var(--red); border-color: var(--red); }
+.bauble.unknown { background: var(--gold); border-color: var(--gold); }
+.bauble.done { cursor: pointer; }
+.bauble.cur { transform: scale(1.25); border-color: var(--red); box-shadow: 0 0 0 4px #b3202f22; }
+.bauble.yes::after, .bauble.no::after, .bauble.unknown::after {
+  content: ''; position: absolute; top: 4px; left: 4px; width: 5px; height: 4px; border-radius: 50%; background: #ffffff99;
+}
+.q-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 14px; font-size: 13px; color: var(--ink-3); }
+.q-step { font-family: var(--serif); font-weight: 700; color: var(--red); font-size: 15px; font-variant-numeric: tabular-nums; }
+.q-area { color: var(--green); font-weight: 500; }
+.q-sep { width: 1px; height: 11px; background: var(--line); }
+.q-text {
+  font-family: var(--serif); font-weight: 700; font-size: clamp(22px, 5.2vw, 28px); line-height: 1.45;
+  margin: 0 0 8px; letter-spacing: -.02em; word-break: keep-all;
+}
+.q-hint { color: var(--ink-2); font-size: 14px; margin: 0 0 24px; word-break: keep-all; }
+.choices { display: grid; gap: 10px; }
+.choice {
+  display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+  min-height: 56px; padding: 12px 16px; border-radius: 14px;
+  border: 1.5px solid var(--line); background: #fffdf7; cursor: pointer;
+  font-size: 16px; font-weight: 500; color: var(--ink);
+  transition: border-color .15s, background .15s, transform .15s;
+}
+.choice:hover { border-color: var(--gold); }
+/* quiz card keeps one height for every question; footer stays at the bottom */
+#screen-quiz .card { display: flex; flex-direction: column; }
+
+.choice-key {
+  flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 12px; font-weight: 700; color: var(--ink-3); border: 1px solid var(--line); background: #fff;
+}
+.choice[data-ans="yes"].on { border-color: var(--green-2); background: #eaf4ee; }
+.choice[data-ans="yes"].on .choice-key { background: var(--green-2); color: #fff; border-color: var(--green-2); }
+.choice[data-ans="no"].on { border-color: var(--red); background: #fbecec; }
+.choice[data-ans="no"].on .choice-key { background: var(--red); color: #fff; border-color: var(--red); }
+.choice[data-ans="unknown"].on { border-color: var(--gold); background: #faf2dc; }
+.choice[data-ans="unknown"].on .choice-key { background: var(--gold); color: #fff; border-color: var(--gold); }
+.q-std { margin: 18px 0 22px; font-size: 12px; color: var(--ink-3); word-break: keep-all; }
+.q-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding-top: 18px; border-top: 1px dashed var(--line); }
+.q-foot .spacer { flex: 1; }
+
+/* ---------- result ---------- */
+.to { font-family: var(--serif); color: var(--ink-3); margin: 0 0 4px; text-align: center; font-size: 14px; }
+.score-wrap { display: flex; justify-content: center; margin: 6px 0 14px; }
+.wreath { position: relative; width: 168px; height: 168px; }
+.wreath svg { width: 100%; height: 100%; }
+.score {
+  position: absolute; inset: 0; display: grid; place-content: center; text-align: center;
+}
+.score b { font-family: var(--serif); font-size: 46px; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.score span { font-size: 12.5px; color: var(--ink-3); margin-top: 4px; }
+.headline {
+  font-family: var(--serif); font-weight: 700; font-size: clamp(20px, 4.8vw, 25px); line-height: 1.45;
+  text-align: center; margin: 0 0 10px; word-break: keep-all;
+}
+.headline em { font-style: normal; color: var(--red); }
+.counts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 30px; }
+.chip { font-size: 13px; padding: 5px 12px; border-radius: 999px; background: var(--paper-2); color: var(--ink-2); }
+.chip b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.sec { font-family: var(--serif); font-size: 18px; font-weight: 700; margin: 0 0 6px; display: flex; align-items: baseline; gap: 8px; }
+.sec small { font-family: var(--sans); font-size: 13px; color: var(--ink-3); font-weight: 400; }
+.areas { margin: 0 0 30px; }
+.area { display: grid; grid-template-columns: 1fr 120px 56px; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+.area:last-child { border-bottom: 0; }
+.area-name { word-break: keep-all; }
+.area-name small { color: var(--ink-3); margin-right: 6px; font-variant-numeric: tabular-nums; }
+.bar { height: 8px; border-radius: 4px; background: #ece2cb; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--green-2); transition: width .6s ease; }
+.area.low .bar i { background: var(--red); }
+.area-val { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.area.low .area-val { color: var(--red); }
+.area-val.na { color: var(--ink-3); font-weight: 400; font-size: 12.5px; }
+.weak { display: grid; grid-template-columns: 74px 1fr; gap: 12px; padding: 16px 0; border-bottom: 1px dashed var(--line); }
+.weak:last-child { border-bottom: 0; }
+.tag { align-self: start; text-align: center; font-size: 12px; font-weight: 700; padding: 3px 0; border-radius: 999px; color: #fff; background: var(--red); }
+.tag.unk { background: var(--gold); }
+.weak-title { font-weight: 700; margin: 0 0 3px; word-break: keep-all; }
+.weak-hint { font-size: 13.5px; color: var(--ink-2); margin: 0 0 6px; word-break: keep-all; }
+.weak-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink-3); }
+.weak-meta a { color: var(--green); }
+.empty { color: var(--ink-2); font-size: 14px; padding: 8px 0 4px; }
+.res-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 26px; padding-top: 20px; border-top: 1px dashed var(--line); }
+
+.scroll-hint {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  margin: 40px 0 0; color: var(--gold-2); font-size: 13px;
+}
+.scroll-hint span { animation: bob 1.6s ease-in-out infinite; font-size: 18px; }
+@keyframes bob { 50% { transform: translateY(6px); } }
+
+/* ---------- closing card (CTA) ---------- */
+html { scroll-snap-type: y proximity; }
+.xcta-stage {
+  min-height: 100vh; min-height: 100svh;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0; padding: 24px 0;
+  scroll-snap-align: center;
+}
+.xcta {
+  position: relative; overflow: hidden;
+  width: 100%;
+  padding: 52px 24px 44px;
+  border-radius: 28px; text-align: center; color: #1d1a18;
+  background:
+    radial-gradient(circle at 12% 0%, #ffd9d6 0, transparent 45%),
+    radial-gradient(circle at 100% 100%, #d9f0e2 0, transparent 50%),
+    #fffaf6;
+  box-shadow: 0 24px 60px #00000055;
+}
+.xcta-snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.xcta-in { position: relative; }
+.x-line { opacity: 0; transform: translateY(16px); transition: opacity .7s ease, transform .7s ease; }
+.xcta.is-in .x-line { opacity: 1; transform: none; }
+.xcta.is-in .x-logo { transition-delay: 0s; }
+.xcta.is-in .x-from { transition-delay: .15s; }
+.xcta.is-in .x-greet { transition-delay: .3s; }
+.xcta.is-in .x-ask { transition-delay: .9s; }
+.xcta.is-in .x-btn { transition-delay: 1.6s; }
+.xcta.is-in .x-btn:hover { transition-delay: 0s; }
+/* the hat sticks out to the right, so nudge right until the S body sits on the center line */
+.x-logo { display: block; position: relative; left: 4px; width: 56px; height: 70px; margin: 0 auto 14px; color: #1d1a18; }
+.x-logo svg { width: 100%; height: 100%; display: block; overflow: visible; transform-origin: 50% 100%; }
+.xcta.is-in .x-logo svg { animation: wiggle 2.8s ease-in-out 1.2s infinite; }
+@keyframes wiggle { 0%, 100% { transform: rotate(0); } 8% { transform: rotate(-6deg); } 16% { transform: rotate(5deg); } 24% { transform: rotate(0); } }
+.x-from {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin: 0 0 22px; padding: 6px 14px; border-radius: 999px;
+  background: #ffffff; box-shadow: 0 2px 10px #e5383b1f;
+  font-size: 13px; font-weight: 600; color: #e5383b;
+}
+.x-greet { font-size: clamp(16px, 4.2vw, 18px); font-weight: 500; color: #6b625c; margin: 0 0 10px; }
+.x-ask {
+  font-size: clamp(24px, 6.4vw, 34px); line-height: 1.38; font-weight: 800; letter-spacing: -.035em;
+  margin: 0 0 30px; word-break: keep-all;
+}
+.x-ask strong { color: #e5383b; font-weight: 800; }
+.x-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 16px 26px; border-radius: 16px;
+  background: #e5383b; color: #fff; font-weight: 700; font-size: clamp(15px, 4.2vw, 17px);
+  text-decoration: none; word-break: keep-all; line-height: 1.4;
+  box-shadow: 0 10px 24px #e5383b4d;
+  transition: transform .2s, box-shadow .2s, background .2s, opacity .7s ease;
+}
+.x-btn:hover { background: #cf2a2e; transform: translateY(-2px); box-shadow: 0 14px 28px #e5383b66; }
+.x-btn .gh { width: 1.15em; height: 1.15em; flex: none; }
+.x-btn .nw { white-space: nowrap; }
+.x-btn > span { text-align: left; }
+.x-btn:focus-visible { outline: 3px solid #1d1a18; outline-offset: 3px; }
+
+@media (max-width: 560px) {
+  .card { padding: 50px 22px 28px; }
+  .brand-sub { display: none; }
+  .area { grid-template-columns: 1fr 64px 48px; gap: 8px; font-size: 13.5px; }
+  .weak { grid-template-columns: 1fr; gap: 6px; }
+  .tag { justify-self: start; padding: 3px 10px; }
+
+  .garland { margin-inline: -4px; }
+  .bauble { width: 17px; height: 17px; }
+  .bauble.yes::after, .bauble.no::after, .bauble.unknown::after { top: 3px; left: 3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen.active, .scroll-hint span, .xcta.is-in .x-logo svg { animation: none; }
+  .x-line { opacity: 1; transform: none; transition: none; }
+  .bar i, .choice, .bauble { transition: none; }
+}
+/* ---------- print: result on one A4 page ---------- */
+@page { size: A4; margin: 12mm; }
+@media print {
+  html { scroll-snap-type: none; }
+  body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+html.printing body { background: #fff; }
+html.printing :is(#snow, .top, .note, .scroll-hint, .xcta-stage, .res-foot) { display: none !important; }
+html.printing main { width: 186mm; max-width: none; margin: 0; padding: 26px 0 0; }
+html.printing #screen-result { padding-top: 0; }
+html.printing .screen.active { animation: none; }
+html.printing .card { box-shadow: none; padding: 34px 30px 18px; border-radius: 12px; break-inside: avoid; }
+html.printing .holly { top: -24px; }
+html.printing .card-eyebrow { margin-bottom: 6px; }
+html.printing .to { font-size: 12.5px; }
+html.printing .score-wrap { margin: 4px 0 8px; }
+html.printing .wreath { width: 116px; height: 116px; }
+html.printing .score b { font-size: 32px; }
+html.printing .score span { font-size: 11px; margin-top: 2px; }
+html.printing .headline { font-size: 18px; margin-bottom: 8px; }
+html.printing .counts { margin-bottom: 14px; }
+html.printing .chip { font-size: 11.5px; padding: 3px 10px; }
+html.printing .sec { font-size: 15px; margin-bottom: 2px; }
+html.printing .areas { margin-bottom: 12px; }
+html.printing .area { padding: 4px 0; font-size: 12.5px; grid-template-columns: 1fr 160px 56px; }
+html.printing .bar { height: 6px; }
+html.printing .bar i { transition: none; }
+html.printing .weak { padding: 7px 0; gap: 10px; grid-template-columns: 64px 1fr; }
+html.printing .tag { font-size: 11px; padding: 2px 0; }
+html.printing .weak-title { font-size: 13px; margin-bottom: 1px; }
+html.printing .weak-hint { font-size: 11.5px; margin-bottom: 2px; line-height: 1.45; }
+html.printing .weak-meta { font-size: 10.5px; }
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+
+<header class="top">
+  <button class="brand" id="brand-home" type="button" aria-label="처음 화면으로">
+    <svg class="brand-logo" aria-hidden="true"><use href="#sade-santa"/></svg>
+    <span class="brand-name">SADE</span>
+    <span class="brand-sub">API 보안 자가진단</span>
+  </button>
+</header>
+
+<main>
+  <!-- holly ornament, reused on each card -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="holly" viewBox="0 0 92 52">
+        <path d="M46 30 C34 8 14 6 4 16 C14 18 12 28 20 30 C14 36 22 44 30 40 C34 46 42 42 46 30Z" fill="#1f5c3f"/>
+        <path d="M46 30 C58 8 78 6 88 16 C78 18 80 28 72 30 C78 36 70 44 62 40 C58 46 50 42 46 30Z" fill="#2f7a55"/>
+        <path d="M46 30 C38 20 26 16 14 16 M46 30 C54 20 66 16 78 16" stroke="#173f2c" stroke-width="1.2" fill="none"/>
+        <circle cx="40" cy="32" r="7" fill="#b3202f"/><circle cx="52" cy="32" r="7" fill="#c42a39"/><circle cx="46" cy="40" r="7" fill="#a01c2a"/>
+        <circle cx="38" cy="30" r="2" fill="#ffffff88"/><circle cx="50" cy="30" r="2" fill="#ffffff88"/><circle cx="44" cy="38" r="2" fill="#ffffff88"/>
+      </symbol>
+      <!-- SADE logo wearing a Santa hat: the logo's pointed tip becomes the hat -->
+      <symbol id="sade-santa" viewBox="-4 -9 110 138">
+        <path fill="currentColor" d="M34 26 H61 C74 26 81 33 81 43 C81 55 70 60 57 60 H38 Q33 60 30 58 C28 62 34 66 41 67 L61 70 C77 72 86 82 86 94 C86 113 67 122 44 122 C20 122 2 113 2 99 C2 90 10 85 17 88 C23 91 25 99 36 102 C45 105 59 102 61 95 C64 87 53 85 43 84 L26 81 C10 77 3 69 3 56 C3 39 16 26 34 26 Z"/>
+        <path fill="#e5383b" d="M56 20 L94 1 Q98 -1 97 4 L87 39 Q83 25 69 22 Q63 20 56 20 Z"/>
+        <path d="M57 20 Q63 20 69 22 Q83 25 87 38" stroke="#ffffff" stroke-width="8" stroke-linecap="round" fill="none"/>
+        <circle cx="96" cy="0" r="7" fill="#ffffff"/>
+        <g style="fill: var(--eye, #7fe0c4)">
+          <rect x="37" y="37" width="8" height="17" rx="4"/>
+          <rect x="57" y="37" width="8" height="17" rx="4"/>
+        </g>
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- ============ INTRO ============ -->
+  <section class="screen active" id="screen-intro">
+    <div class="card">
+      <svg class="holly" aria-hidden="true"><use href="#holly"/></svg>
+      <p class="card-eyebrow">MERRY CHRISTMAS</p>
+      <h1 class="title">당신의 API는<br><em>안전</em>하신가요?</h1>
+      <p class="lead" id="intro-lead">10개 핵심 질문으로 우리 회사 API 관리 수준을 2분 만에 확인합니다.</p>
+      <p class="std">NIST SP 800-228 · KISA · 개인정보보호위원회 권고 기준</p>
+      <div class="divider">진단 범위</div>
+      <button type="button" class="opt" id="opt-partner" aria-pressed="true">
+        <span class="opt-box" aria-hidden="true"></span>
+        <span>외부 파트너(협력사)와 연동하는 API가 있습니다</span>
+      </button>
+      <p class="opt-note" id="opt-note"></p>
+      <div class="actions">
+        <button type="button" class="btn btn-red btn-lg" id="btn-start">10문항 자가진단 시작하기 →</button>
+        <button type="button" class="btn" id="btn-restart" hidden>처음부터 다시</button>
+      </div>
+    </div>
+    <p class="note">로그인 없이 브라우저에서만 처리되며, 응답 내용은 서버로 전송되지 않습니다.</p>
+  </section>
+
+  <!-- ============ QUIZ ============ -->
+  <section class="screen" id="screen-quiz">
+    <div class="card">
+      <div class="garland" aria-hidden="false">
+        <svg class="wire" viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 6 Q25 30 50 14 T100 8" stroke="#c9a24a" stroke-width=".5" fill="none" vector-effect="non-scaling-stroke" style="stroke-width:1.5px"/>
+        </svg>
+        <div class="baubles" id="baubles" role="list" aria-label="진행 상황"></div>
+      </div>
+      <div class="q-meta">
+        <span class="q-step" id="q-step">01 / 10</span>
+        <span class="q-sep"></span>
+        <span class="q-area" id="q-area"></span>
+      </div>
+      <div class="q-head" id="q-head">
+        <h2 class="q-text" id="q-text"></h2>
+        <p class="q-hint" id="q-hint"></p>
+      </div>
+      <div class="choices" id="choices">
+        <button type="button" class="choice" data-ans="yes"><span class="choice-key">1</span>예</button>
+        <button type="button" class="choice" data-ans="no"><span class="choice-key">2</span>아니오</button>
+        <button type="button" class="choice" data-ans="unknown"><span class="choice-key">3</span>모르겠습니다</button>
+      </div>
+      <p class="q-std" id="q-std"></p>
+      <div class="q-foot">
+        <button type="button" class="btn btn-ghost" id="btn-prev">← 이전</button>
+        <button type="button" class="btn btn-ghost" id="btn-reset">초기화</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-red" id="btn-finish">결과 확인</button>
+      </div>
+    </div>
+    <p class="note">응답 내용은 서버로 전송되지 않으며, 이 브라우저에만 저장됩니다.</p>
+  </section>
+
+  <!-- ============ RESULT ============ -->
+  <section class="screen" id="screen-result">
+    <div class="card">
+      <svg class="holly" aria-hidden="true"><use href="#holly"/></svg>
+      <p class="card-eyebrow">SELF-CHECK RESULT</p>
+      <p class="to" id="res-date"></p>
+      <div class="score-wrap">
+        <div class="wreath">
+          <svg viewBox="0 0 168 168" aria-hidden="true">
+            <circle cx="84" cy="84" r="70" fill="none" stroke="#ece2cb" stroke-width="12"/>
+            <circle id="score-ring" cx="84" cy="84" r="70" fill="none" stroke="#2f7a55" stroke-width="12" stroke-linecap="round"
+              stroke-dasharray="439.8" stroke-dashoffset="439.8" transform="rotate(-90 84 84)" style="transition: stroke-dashoffset .9s ease"/>
+            <g fill="#b3202f"><circle cx="84" cy="14" r="5"/></g>
+          </svg>
+          <div class="score"><b id="res-score">0</b><span>/ 100점</span></div>
+        </div>
+      </div>
+      <h2 class="headline" id="res-headline"></h2>
+      <div class="counts" id="res-counts"></div>
+
+      <h3 class="sec">영역별 충족률</h3>
+      <div class="areas" id="res-areas"></div>
+
+      <h3 class="sec" id="res-weak-title">새해 전에 챙길 항목</h3>
+      <div id="res-weak"></div>
+
+      <div class="res-foot">
+        <button type="button" class="btn" id="btn-copy">결과 복사</button>
+        <button type="button" class="btn" id="btn-print">인쇄</button>
+        <button type="button" class="btn" id="btn-retry">↻ 다시 진단</button>
+      </div>
+    </div>
+    <p class="note">자가 응답에 기반한 참고용 결과이며, 법적 준수 여부에 대한 인증이나 감사를 대신하지 않습니다.</p>
+
+    <div class="scroll-hint" aria-hidden="true">카드가 한 장 더 있어요<span>↓</span></div>
+
+    <!-- closing card: appears when scrolled into view -->
+    <div class="xcta-stage">
+    <section class="xcta" id="xcta" aria-label="SADE 무료 사용 안내">
+      <canvas class="xcta-snow" aria-hidden="true"></canvas>
+      <div class="xcta-in">
+        <div class="x-line x-logo" aria-hidden="true"><svg><use href="#sade-santa"/></svg></div>
+        <p class="x-line x-from">🎁 From. SADE</p>
+        <p class="x-line x-greet">🎄 올 한 해 수고 많으셨어요.</p>
+        <p class="x-line x-ask">혹시 API 속 <strong>잠재적인 위험</strong>,<br>새해 전에 정리하고 싶으신가요?</p>
+        <a class="x-line x-btn" href="https://github.com/BoB-15th-SADE/sade-api" target="_blank" rel="noopener"><svg class="gh" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub에서 SADE <span class="nw">무료로 사용해보기&nbsp;→</span></span></a>
+      </div>
+    </section>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ---------------- data (from the original self-check) ---------------- */
+const AREAS = [
+  { id: '3.1', name: '거버넌스 및 위험 평가' },
+  { id: '3.2', name: '목록 및 명세 관리' },
+  { id: '3.3', name: '노출 및 접근 통제' },
+  { id: '3.4', name: '인증 및 권한 관리' },
+  { id: '3.5', name: '데이터 보호 및 암호화' },
+  { id: '3.6', name: '로그 관리 및 이상 탐지' }
+];
+const QUESTIONS = [
+  { id: 'Q1', area: '3.2', nist: true, domestic: true, partnerOnly: false, url: 'https://wikidocs.net/484651#323',
+    stdTag: 'NIST REC-API-4-3, 8 | 개보위 목록 현행화 권고',
+    shortTitle: '운영 API 목록 현행화 및 미등록(Shadow) API 식별',
+    text: '미등록(Shadow) API까지 전체 목록으로 관리하나요?',
+    hint: '명세, 코드, 호출 로그를 대조해 문서 밖 API를 파악합니다.' },
+  { id: 'Q2', area: '3.2', nist: true, domestic: true, partnerOnly: false, url: 'https://wikidocs.net/484650#313',
+    stdTag: 'NIST REC-API-1~3, 8 | 안전성 기준 제6조',
+    shortTitle: 'API 명세·담당자 관리 및 미사용(Zombie) API 종료 확인',
+    text: '안 쓰는 구버전(Zombie) API는 완전히 종료하나요?',
+    hint: 'API별 담당자와 명세를 유지하고 폐기 경로는 404/410으로 차단합니다.' },
+  { id: 'Q3', area: '3.1', nist: true, domestic: true, partnerOnly: false, url: 'https://wikidocs.net/484650#311',
+    stdTag: 'NIST REC-API-4, 4-4 | ISMS-P 2.8.2, 2.9.1',
+    shortTitle: '중요 API 배포 전 보안 검토 및 승인 후 변경 추적',
+    text: '중요 API는 공개와 변경 전에 보안 검토를 받나요?',
+    hint: '개인정보와 결제 API의 배포 전 승인 및 변경 추적을 확인합니다.' },
+  { id: 'Q4', area: '3.1', nist: false, domestic: true, partnerOnly: true, url: 'https://wikidocs.net/484650#315',
+    stdTag: '개인정보 보호법 제17·18·26조 | ISMS-P 2.3.4',
+    shortTitle: '외부 파트너 연동 항목 통제 및 종료 시 접근 회수',
+    text: '외부 파트너 연동이 끝나면 API 키와 접근 권한을 즉시 회수하나요?',
+    hint: '계약 범위 밖 개인정보 제공을 막고, 연동 종료 후 잔여 호출이 없는지 확인합니다.' },
+  { id: 'Q5', area: '3.3', nist: true, domestic: true, partnerOnly: false, url: 'https://wikidocs.net/484652#331',
+    stdTag: 'NIST SP 800-228 4장, A.1 | 안전성 기준 제6조',
+    shortTitle: '관리자·테스트 경로 차단 및 게이트웨이 우회 방지',
+    text: '관리자나 테스트 경로(/admin, /swagger)와 게이트웨이 우회 호출을 차단했나요?',
+    hint: '내부·외부 접근 범위를 분리하고 /admin, /swagger, /actuator 등 불필요 경로를 차단합니다.' },
+  { id: 'Q6', area: '3.3', nist: true, domestic: true, partnerOnly: false, url: 'https://wikidocs.net/484652#334',
+    stdTag: 'NIST REC-API-15, 16, 24 | 개보위·KISA 권고',
+    shortTitle: '호출 횟수 제한(Rate Limiting) 및 조회량 상한 통제',
+    text: 'API 호출 횟수 제한(Rate Limiting)을 적용했나요?',
+    hint: '정상 키를 이용한 대량 수집을 막기 위해 호출 한도와 조회 상한을 둡니다.' },
+  { id: 'Q7', area: '3.4', nist: false, domestic: true, partnerOnly: false, url: 'https://wikidocs.net/484653#343',
+    stdTag: '안전성 기준 제5조 | 개보위·KISA API 권고',
+    shortTitle: '객체 단위 접근권한 검증(IDOR 차단) 및 배포 전 우회 점검',
+    text: '요청마다 본인 데이터인지 서버에서 검증하나요?',
+    hint: '회원이나 주문 ID를 바꿔 타인 정보를 조회하는 우회(IDOR)를 차단합니다.' },
+  { id: 'Q8', area: '3.4', nist: false, domestic: true, partnerOnly: false, url: 'https://wikidocs.net/484653#342',
+    stdTag: '안전성 기준 제5·7조 | ISMS-P 2.5.3, 2.7.2',
+    shortTitle: '호출자별 인증키 발급·회수 및 비밀 보관소(KMS/Vault) 관리',
+    text: 'API 키와 서명키를 코드 밖 보관소에 따로 두나요?',
+    hint: '호출자별 키 발급·회수, 인증 실패 제한, KMS·Vault 보관을 확인합니다.' },
+  { id: 'Q9', area: '3.5', nist: true, domestic: true, partnerOnly: false, url: 'https://wikidocs.net/484654#351',
+    stdTag: 'NIST REC-API-7, 13 | 개인정보 보호법 제16·24조',
+    shortTitle: '응답 데이터 최소화, 전송·저장 암호화 및 입력값 검증',
+    text: 'API 응답에서 불필요한 개인정보를 빼고 암호화하나요?',
+    hint: '화면에 안 쓰는 필드를 제거하고 TLS 전송, 민감정보 암호화, 입력 검증을 적용합니다.' },
+  { id: 'Q10', area: '3.6', nist: true, domestic: true, partnerOnly: false, url: 'https://wikidocs.net/484655#361',
+    stdTag: 'NIST REC-API-18, 24 | 안전성 기준 제8조 · 망법 제48조의3',
+    shortTitle: '접속기록 안전 보관(인증정보 제외) 및 이상 호출 대응',
+    text: '접속기록을 안전하게 보관하고 이상 호출을 탐지하나요?',
+    hint: '인증정보를 뺀 로그 보관(1~2년)과 대량·순차 조회 탐지, 유출 대응을 확인합니다.' }
+];
+const ANS_LABEL = { yes: '예', no: '아니오', unknown: '모르겠습니다' };
+const STORAGE_KEY = 'sade_xmas_check_v1';
+
+/* ---------------- state ---------------- */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad2 = (n) => String(n).padStart(2, '0');
+
+let state = { idx: 0, answers: {}, partner: true };
+try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) state = Object.assign(state, JSON.parse(raw)); } catch (e) {}
+function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} }
+
+const qs = () => QUESTIONS.filter((q) => state.partner || !q.partnerOnly);
+const areaName = (id) => (AREAS.find((a) => a.id === id) || {}).name || '';
+
+/* ---------------- screens ---------------- */
+function show(name) {
+  ['intro', 'quiz', 'result'].forEach((s) => $('screen-' + s).classList.toggle('active', s === name));
+  if (name === 'intro') renderIntro();
+  if (name === 'quiz') { renderQuiz(); lockQuizHeight(); }
+  if (name === 'result') renderResult();
+  window.scrollTo(0, 0);
+}
+
+/* ---------------- intro ---------------- */
+function renderIntro() {
+  const list = qs();
+  const answered = list.filter((q) => state.answers[q.id]).length;
+  $('opt-partner').setAttribute('aria-pressed', String(state.partner));
+  $('intro-lead').textContent = list.length + '개 핵심 질문으로 우리 회사 API 관리 수준을 2분 만에 확인합니다.';
+  $('opt-note').textContent = state.partner ? '파트너 연동 문항을 포함해 ' + list.length + '문항으로 진단합니다.' : '파트너 연동 문항을 빼고 ' + list.length + '문항으로 진단합니다.';
+  const start = $('btn-start');
+  if (answered === 0) { start.textContent = list.length + '문항 자가진단 시작하기 →'; $('btn-restart').hidden = true; }
+  else if (answered < list.length) { start.textContent = '이어서 진단하기 (' + answered + ' / ' + list.length + ') →'; $('btn-restart').hidden = false; }
+  else { start.textContent = '이전 진단 결과 보기 →'; $('btn-restart').hidden = false; }
+}
+
+/* ---------------- quiz ---------------- */
+function renderQuiz() {
+  const list = qs();
+  state.idx = Math.max(0, Math.min(state.idx, list.length - 1));
+  const q = list[state.idx];
+  $('q-step').textContent = pad2(state.idx + 1) + ' / ' + pad2(list.length);
+  $('q-area').textContent = areaName(q.area);
+  $('q-text').textContent = q.text;
+  $('q-hint').textContent = q.hint;
+  $('q-std').textContent = '기준 · ' + q.stdTag;
+  document.querySelectorAll('#choices .choice').forEach((b) => {
+    const on = state.answers[q.id] === b.dataset.ans;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  // garland baubles: wave along the wire
+  const n = list.length;
+  $('baubles').innerHTML = list.map((x, i) => {
+    const t = n === 1 ? 0 : i / (n - 1);
+    const y = Math.round(6 + Math.sin(t * Math.PI * 1.6 + .3) * 9 + 6);
+    const a = state.answers[x.id];
+    const cls = ['bauble', a || '', i === state.idx ? 'cur' : '', a ? 'done' : ''].join(' ');
+    return '<button type="button" role="listitem" class="' + cls + '" style="--y:' + y + 'px" data-i="' + i + '"' +
+      ' aria-label="' + (i + 1) + '번 문항' + (a ? ', ' + ANS_LABEL[a] : '') + '"' + (a || i === state.idx ? '' : ' disabled') + '></button>';
+  }).join('');
+  const answered = list.filter((x) => state.answers[x.id]).length;
+  const last = state.idx === list.length - 1;
+  $('btn-prev').disabled = state.idx === 0;
+  $('btn-finish').hidden = !last;
+  $('btn-finish').disabled = answered < list.length;
+}
+/* measure every question once and give the card the tallest height, so it never jumps */
+function lockQuizHeight() {
+  const card = document.querySelector('#screen-quiz .card');
+  if (!$('screen-quiz').classList.contains('active')) return;
+  const head = $('q-head');
+  const keep = state.idx;
+  card.style.minHeight = '';
+  head.style.minHeight = '';
+  // 1) question + hint block: tallest question, so the choices never move
+  let maxHead = 0;
+  qs().forEach((_, i) => { state.idx = i; renderQuiz(); maxHead = Math.max(maxHead, head.getBoundingClientRect().height); });
+  head.style.minHeight = Math.ceil(maxHead) + 'px';
+  // 2) whole card: tallest question, so the card never resizes
+  let max = 0;
+  qs().forEach((_, i) => { state.idx = i; renderQuiz(); max = Math.max(max, card.getBoundingClientRect().height); });
+  state.idx = keep;
+  renderQuiz();
+  card.style.minHeight = Math.ceil(max) + 'px';
+}
+let lockTimer = null;
+window.addEventListener('resize', () => { clearTimeout(lockTimer); lockTimer = setTimeout(lockQuizHeight, 120); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(lockQuizHeight);
+let advanceTimer = null;
+function answer(ans) {
+  const list = qs();
+  const q = list[state.idx];
+  state.answers[q.id] = ans;
+  save();
+  renderQuiz();
+  clearTimeout(advanceTimer);
+  if (state.idx < list.length - 1) {
+    const at = state.idx;
+    advanceTimer = setTimeout(() => { if (state.idx === at) { state.idx += 1; save(); renderQuiz(); } }, 260);
+  }
+}
+
+/* ---------------- result ---------------- */
+function pct(list) {
+  if (!list.length) return null;
+  const s = list.reduce((acc, q) => acc + (state.answers[q.id] === 'yes' ? 1 : 0), 0);
+  return Math.round(s / list.length * 100);
+}
+function computeResult() {
+  const list = qs();
+  const cnt = { yes: 0, no: 0, unknown: 0 };
+  list.forEach((q) => { const a = state.answers[q.id]; if (cnt[a] != null) cnt[a] += 1; });
+  const weak = list.filter((q) => state.answers[q.id] !== 'yes')
+    .sort((a, b) => (state.answers[a.id] === 'no' ? 0 : 1) - (state.answers[b.id] === 'no' ? 0 : 1));
+  return { list, cnt, weak, score: pct(list) || 0,
+    nist: pct(list.filter((q) => q.nist)), dom: pct(list.filter((q) => q.domestic)) };
+}
+function headline(r) {
+  const n = r.list.length;
+  if (!r.cnt.no && !r.cnt.unknown) return n + '개 항목 모두 조치되어 있습니다.';
+  if (r.cnt.no && r.cnt.unknown) return n + '개 중 <em>' + r.cnt.no + '개 항목이 미조치</em>, ' + r.cnt.unknown + '개는 확인이 필요합니다.';
+  if (r.cnt.no) return n + '개 중 <em>' + r.cnt.no + '개 항목이 미조치</em> 상태입니다.';
+  return n + '개 중 ' + r.cnt.unknown + '개 항목의 조치 여부를 확인해야 합니다.';
+}
+function renderResult() {
+  const r = computeResult();
+  const d = new Date();
+  $('res-date').textContent = 'To. 우리 회사 API 담당자님 · ' + d.getFullYear() + '. ' + (d.getMonth() + 1) + '. ' + d.getDate() + '.';
+  $('res-headline').innerHTML = headline(r);
+  $('res-counts').innerHTML =
+    '<span class="chip">NIST SP 800-228 <b>' + (r.nist == null ? '-' : r.nist + '%') + '</b></span>' +
+    '<span class="chip">국내 기준(법령·KISA·개보위) <b>' + (r.dom == null ? '-' : r.dom + '%') + '</b></span>';
+
+  const ring = $('score-ring');
+  ring.style.stroke = r.score >= 80 ? '#2f7a55' : r.score >= 50 ? '#c9a24a' : '#b3202f';
+  ring.style.strokeDashoffset = '439.8';
+  animateScore(r.score);
+  requestAnimationFrame(() => requestAnimationFrame(() => { ring.style.strokeDashoffset = String(439.8 * (1 - r.score / 100)); }));
+
+  $('res-areas').innerHTML = AREAS.map((a) => {
+    const p = pct(r.list.filter((q) => q.area === a.id));
+    return '<div class="area' + (p != null && p < 60 ? ' low' : '') + '">' +
+      '<span class="area-name"><small>' + esc(a.id) + '</small>' + esc(a.name) + '</span>' +
+      '<span class="bar"><i data-w="' + (p || 0) + '"></i></span>' +
+      '<span class="area-val' + (p == null ? ' na' : '') + '">' + (p == null ? '해당없음' : p + '%') + '</span></div>';
+  }).join('');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.querySelectorAll('#res-areas .bar i').forEach((i) => { i.style.width = i.dataset.w + '%'; });
+  }));
+
+  $('res-weak-title').innerHTML = '새해 전에 챙길 항목' + (r.weak.length ? ' <small>' + r.weak.length + '개</small>' : '');
+  $('res-weak').innerHTML = r.weak.length ? r.weak.map((q) => {
+    const a = state.answers[q.id];
+    return '<div class="weak"><span class="tag' + (a === 'no' ? '' : ' unk') + '">' + (a === 'no' ? '미조치' : '확인 필요') + '</span><div>' +
+      '<p class="weak-title">' + esc(q.shortTitle) + '</p>' +
+      '<p class="weak-hint">' + esc(q.hint) + '</p>' +
+      '<div class="weak-meta"><span>' + esc(q.stdTag.replace(' | ', ', ')) + '</span>' +
+      '<a href="' + esc(q.url) + '" target="_blank" rel="noopener">안내서 원문 ↗</a></div></div></div>';
+  }).join('') : '<p class="empty">보완이 필요한 항목이 없습니다. 멋진 한 해였네요! 🎉</p>';
+
+  resetCta();
+}
+function animateScore(target) {
+  const el = $('res-score');
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = target; return; }
+  const t0 = performance.now();
+  (function step(t) {
+    const k = Math.min(1, (t - t0) / 900);
+    el.textContent = Math.round(target * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) requestAnimationFrame(step);
+  })(t0);
+}
+function resultMarkdown() {
+  const r = computeResult();
+  const lines = ['# SADE API 보안 자가진단 결과', '',
+    '- 점수: ' + r.score + ' / 100',
+    '- NIST SP 800-228 충족률: ' + (r.nist == null ? '-' : r.nist + '%'),
+    '- 국내 법령·KISA·개보위 충족률: ' + (r.dom == null ? '-' : r.dom + '%'), '',
+    '| 번호 | 항목 | 응답 | 기준 |', '|---|---|---|---|'];
+  r.list.forEach((q, i) => lines.push('| ' + (i + 1) + ' | ' + q.shortTitle + ' | ' + (ANS_LABEL[state.answers[q.id]] || '-') + ' | ' + q.stdTag.replace(/\|/g, '/') + ' |'));
+  lines.push('', '출처: https://github.com/BoB-15th-SADE/sade-api');
+  return lines.join('\n');
+}
+function copyText(text) {
+  const done = (ok) => { const b = $('btn-copy'); b.textContent = ok ? '복사했어요 ✓' : '복사하지 못했어요'; setTimeout(() => { b.textContent = '결과 복사'; }, 1600); };
+  const fallback = () => {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove(); done(ok);
+  };
+  try { if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(() => done(true), fallback); return; } } catch (e) {}
+  fallback();
+}
+
+/* ---------------- closing card: reveal on scroll ---------------- */
+let ctaObserver = null;
+function resetCta() {
+  const cta = $('xcta');
+  cta.classList.remove('is-in');
+  if (ctaObserver) ctaObserver.disconnect();
+  if (!('IntersectionObserver' in window)) { cta.classList.add('is-in'); return; }
+  ctaObserver = new IntersectionObserver((entries) => {
+    entries.forEach((e) => { if (e.isIntersecting) { cta.classList.add('is-in'); ctaObserver.disconnect(); } });
+  }, { threshold: 0.35 });
+  ctaObserver.observe(cta);
+  sizeCtaSnow();
+}
+
+/* ---------------- events ---------------- */
+$('brand-home').addEventListener('click', () => show('intro'));
+$('opt-partner').addEventListener('click', () => { state.partner = !state.partner; save(); renderIntro(); });
+$('btn-start').addEventListener('click', () => {
+  const list = qs();
+  const answered = list.filter((q) => state.answers[q.id]).length;
+  if (answered >= list.length) show('result');
+  else { const first = list.findIndex((q) => !state.answers[q.id]); state.idx = first < 0 ? 0 : first; save(); show('quiz'); }
+});
+$('btn-restart').addEventListener('click', () => { state.answers = {}; state.idx = 0; save(); show('quiz'); });
+document.querySelectorAll('#choices .choice').forEach((b) => b.addEventListener('click', () => answer(b.dataset.ans)));
+$('baubles').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-i]'); if (!b || b.disabled) return;
+  clearTimeout(advanceTimer); state.idx = Number(b.dataset.i); save(); renderQuiz();
+});
+$('btn-prev').addEventListener('click', () => { clearTimeout(advanceTimer); state.idx -= 1; save(); renderQuiz(); });
+$('btn-reset').addEventListener('click', () => { clearTimeout(advanceTimer); state.answers = {}; state.idx = 0; save(); renderQuiz(); });
+$('btn-finish').addEventListener('click', () => show('result'));
+$('btn-copy').addEventListener('click', () => copyText(resultMarkdown()));
+$('btn-print').addEventListener('click', () => window.print());
+/* print: compact layout, then shrink the card if it is still taller than one A4 page */
+const A4_PX = 273 / 25.4 * 96 - 30; // printable height (297mm - 2x12mm margin) minus top room for the holly
+const PRINT_TITLE = 'API 보안 자가진단'; // browsers use the page title as the PDF file name
+let screenTitle = document.title;
+function preparePrint() {
+  if (document.title !== PRINT_TITLE) screenTitle = document.title;
+  document.title = PRINT_TITLE;
+  document.documentElement.classList.add('printing');
+  const card = document.querySelector('.screen.active .card');
+  if (!card) return;
+  card.style.zoom = '';
+  const h = card.getBoundingClientRect().height;
+  if (h > A4_PX) card.style.zoom = String(Math.floor(A4_PX / h * 1000) / 1000);
+}
+function endPrint() {
+  document.title = screenTitle;
+  document.documentElement.classList.remove('printing');
+  document.querySelectorAll('.card').forEach((c) => { c.style.zoom = ''; });
+}
+window.addEventListener('beforeprint', preparePrint);
+window.addEventListener('afterprint', endPrint);
+$('btn-retry').addEventListener('click', () => { state.answers = {}; state.idx = 0; save(); show('quiz'); });
+document.addEventListener('keydown', (e) => {
+  if (!$('screen-quiz').classList.contains('active') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const map = { '1': 'yes', '2': 'no', '3': 'unknown' };
+  if (map[e.key]) { e.preventDefault(); answer(map[e.key]); }
+});
+
+/* ---------------- snow ---------------- */
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function makeSnow(canvas, density, getSize, colors) {
+  colors = colors || ['#ffffff'];
+  const ctx = canvas.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let flakes = [], w = 0, h = 0;
+  function resize() {
+    const s = getSize(); w = s.w; h = s.h;
+    if (!w || !h) return;
+    canvas.width = w * dpr; canvas.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = Math.min(160, Math.round(w * h / density));
+    flakes = Array.from({ length: n }, () => ({ x: Math.random() * w, y: Math.random() * h, r: Math.random() * 2.2 + .6, s: Math.random() * .6 + .25, d: Math.random() * 6.28, o: Math.random() * .5 + .4, c: colors[Math.floor(Math.random() * colors.length)] }));
+  }
+  function draw() {
+    ctx.clearRect(0, 0, w, h);
+    for (const f of flakes) {
+      if (!reduceMotion) { f.y += f.s; f.d += .01; f.x += Math.sin(f.d) * .3; if (f.y > h + 4) { f.y = -4; f.x = Math.random() * w; } }
+      ctx.globalAlpha = f.o; ctx.fillStyle = f.c; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
+    }
+    if (!reduceMotion) requestAnimationFrame(draw);
+  }
+  resize(); window.addEventListener('resize', resize); requestAnimationFrame(draw);
+  return resize;
+}
+makeSnow($('snow'), 9000, () => ({ w: window.innerWidth, h: window.innerHeight }));
+const ctaEl = $('xcta');
+const sizeCtaSnow = makeSnow(ctaEl.querySelector('.xcta-snow'), 7000, () => ({ w: ctaEl.clientWidth, h: ctaEl.clientHeight }), ['#e5383b', '#2f9e66', '#f2b84b', '#f7c6c4']);
+
+/* ---------------- start ---------------- */
+renderIntro();
+</script>
+</body>
+</html>
